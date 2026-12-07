@@ -1,0 +1,3 @@
+subscription_id = "<SUBSCRIPTION_ID>"
+location        = "eastus"
+tier            = "Standard"
