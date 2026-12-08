@@ -13,6 +13,17 @@
 
 ---
 
+## Contents
+- [1. Overview & scope](#1-overview--scope)
+- [2. Review / discovery](#2-review--discovery)
+- [3. Planning](#3-planning)
+- [4. Deployment / configuration](#4-deployment--configuration)
+- [5. Validation & testing](#5-validation--testing)
+- [6. Rollback](#6-rollback)
+- [7. Common pitfalls (from Microsoft documentation)](#7-common-pitfalls-from-microsoft-documentation)
+- [8. Lessons learned (apply on every build)](#8-lessons-learned-apply-on-every-build)
+- [References](#references)
+
 ## 1. Overview & scope
 
 ~~~mermaid
@@ -33,7 +44,7 @@ flowchart TB
 ~~~
 
 **In scope:** hub VNet and firewall subnets, Azure Firewall + Firewall Policy, DNAT/network/application rules, spoke peering, UDRs for spoke-to-spoke, spoke-to-internet and on-prem-to-spoke inspection, DNS proxy, diagnostics and KQL.
-**Out of scope:** Virtual WAN secured hubs, third-party NVAs (see [azure-fortigate-nva-ha](https://github.com/kumarxanuj/azure-fortigate-nva-ha) and [azure-sonicwall-nsv-nva](https://github.com/kumarxanuj/azure-sonicwall-nsv-nva)).
+**Out of scope:** Virtual WAN secured hubs, third-party NVAs (see [azure-fortigate-nva-ha](https://github.com/anujxkumar/azure-fortigate-nva-ha) and [azure-sonicwall-nsv-nva](https://github.com/anujxkumar/azure-sonicwall-nsv-nva)).
 
 ---
 
@@ -86,6 +97,24 @@ Rules are processed DNAT → Network → Application. Within each type, collecti
 ---
 
 ## 4. Deployment / configuration
+### Run it (pick one method)
+Each method builds Phases 1–4 below (hub, policy, firewall, spoke routes). Phase 5–6 are deliberate manual steps.
+
+**Azure PowerShell** with [`Deploy-AzFirewallHub.ps1`](scripts/powershell/Deploy-AzFirewallHub.ps1) (see its `param()` block for the SKU tier):
+```powershell
+Connect-AzAccount
+.\scripts\powershell\Deploy-AzFirewallHub.ps1 -ResourceGroup rg-hub-network -Location eastus `
+    -HubPrefix '10.0.0.0/16' -FwSubnetPrefix '10.0.1.0/26' `
+    -SpokePrefixes '10.1.0.0/16','10.2.0.0/16' -OnPremPrefixes '10.10.0.0/16' `
+    -SpokeSubnetIds '<spoke-subnet-resource-id-1>','<spoke-subnet-resource-id-2>'
+```
+**Azure CLI** with [`deploy-azfw-hub.sh`](scripts/cli/deploy-azfw-hub.sh): set `RG`, location and prefixes at the top, then `bash scripts/cli/deploy-azfw-hub.sh`. It reads the firewall private IP back (`FWIP`) and uses it for the route tables.
+
+**Terraform** in [`terraform/`](terraform/): copy [`terraform.tfvars.example`](terraform/terraform.tfvars.example) to `terraform.tfvars` (`tier`, `hub_prefix`, `firewall_subnet_prefix`, `spokes`, on-prem prefixes), then:
+```bash
+cd terraform && terraform init && terraform plan -out azfw.tfplan && terraform apply azfw.tfplan
+```
+Before you run any of them, fill in the flow worksheet in [`docs/rule-design.md`](docs/rule-design.md); afterwards use [`docs/kql-queries.md`](docs/kql-queries.md) to check the logs.
 
 ### Phase 1: Hub network
 1. Create the hub VNet with `AzureFirewallSubnet` (/26) and, if needed, `GatewaySubnet` (/27) and `AzureFirewallManagementSubnet` (/26).
@@ -108,6 +137,12 @@ Rules are processed DNAT → Network → Application. Within each type, collecti
 ### Phase 5: On-prem traffic through the firewall (if VPN/ER exists)
 11. Create `rt-gateway` with one route per spoke prefix → firewall IP, and associate it to GatewaySubnet.
 12. Add network rules for on-prem ↔ spoke flows.
+
+### Premium: TLS inspection and IDPS (when required)
+1. Create an intermediate CA certificate (from your enterprise PKI) and store it in Key Vault; give the firewall policy's user-assigned identity *Key Vault Secrets User* on it.
+2. Firewall Policy → **TLS inspection** → select the Key Vault certificate; deploy the root CA to clients (GPO/Intune) so they trust re-signed certificates.
+3. Firewall Policy → **IDPS** → mode **Alert** first; review AZFWIdpsSignature for a week, then switch to **Alert and Deny** and add bypasses only for confirmed false positives.
+4. Enable TLS inspection per application rule (not globally), and exclude categories you must not decrypt (for example health or finance sites).
 
 ### Phase 6: Cut over safely
 13. Apply `rt-spokes` to **one** test subnet first, validate, then roll it out subnet by subnet.
@@ -153,8 +188,29 @@ Rules are processed DNAT → Network → Application. Within each type, collecti
 3. Turn on resource-specific diagnostic tables from day one; they make KQL much simpler.
 4. Prefer Bastion and Application Gateway over DNAT for RDP/HTTPS publishing.
 
-## 9. Handover
-Topology diagram, rule worksheet (exported policy JSON), route table inventory, Log Analytics workspace + saved queries, alert on AZFWThreatIntel hits.
-
 ## References
-Microsoft Learn: *Deploy and configure Azure Firewall and policy*, *Azure Firewall in a hub-spoke network*, *Azure Firewall SKU comparison*, *Azure Firewall DNS proxy*, *Azure Firewall Management NIC / forced tunneling*, *Azure Firewall structured logs*.
+**Microsoft Learn: Azure Firewall**
+- [Azure Firewall overview](https://learn.microsoft.com/azure/firewall/overview)
+- [Deploy Azure Firewall with PowerShell](https://learn.microsoft.com/azure/firewall/deploy-ps)
+- [Deploy Azure Firewall with Azure CLI](https://learn.microsoft.com/azure/firewall/deploy-cli)
+- [Deploy Azure Firewall in a hybrid network](https://learn.microsoft.com/azure/firewall/tutorial-hybrid-portal)
+- [Azure Firewall policy overview](https://learn.microsoft.com/azure/firewall-manager/policy-overview)
+- [Azure Firewall Premium features (TLS inspection, IDPS)](https://learn.microsoft.com/azure/firewall/premium-features)
+- [Azure Firewall Premium certificates](https://learn.microsoft.com/azure/firewall/premium-certificates)
+- [Azure Firewall DNS settings (DNS proxy)](https://learn.microsoft.com/azure/firewall/dns-settings)
+- [Forced tunneling and the management NIC](https://learn.microsoft.com/azure/firewall/forced-tunneling)
+- [SNAT private IP ranges](https://learn.microsoft.com/azure/firewall/snat-private-range)
+- [Monitor Azure Firewall (resource-specific logs)](https://learn.microsoft.com/azure/firewall/monitor-firewall)
+
+**Microsoft Learn: networking**
+- [Hub-spoke network topology in Azure](https://learn.microsoft.com/azure/architecture/networking/architecture/hub-spoke)
+- [Virtual network traffic routing (UDRs)](https://learn.microsoft.com/azure/virtual-network/virtual-networks-udr-overview)
+- [Diagnose a VM routing problem (effective routes)](https://learn.microsoft.com/azure/virtual-network/diagnose-network-routing-problem)
+- [Virtual network peering](https://learn.microsoft.com/azure/virtual-network/virtual-network-peering-overview)
+
+**Terraform (azurerm)**
+- [azurerm_firewall](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/firewall)
+- [azurerm_firewall_policy](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/firewall_policy)
+- [azurerm_firewall_policy_rule_collection_group](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/firewall_policy_rule_collection_group)
+- [azurerm_route_table](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/route_table)
+- [azurerm_virtual_network_peering](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/virtual_network_peering)
