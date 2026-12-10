@@ -5,6 +5,13 @@
 >
 > **Try it:** [Interactive simulation: Azure hub-and-spoke network](https://anujxkumar.github.io/azure.html), practise the console steps in a safe, modelled environment.
 
+> [!NOTE]
+> **In plain words:** In Azure, a company's servers usually live in several separate networks, called spokes. This guide puts one security guard, Azure Firewall, in a central hub network, so all traffic between spokes, to the office and to the internet passes one checkpoint that can allow it, block it and keep a log.
+>
+> **Who it helps:** Anyone building or tidying an Azure network who wants one place to control and see traffic.  
+> **What you end up with:** A hub firewall with clear rules, routing that sends traffic through it, and logs you can search.  
+> **Real-world size:** 1–2 days including rule design. Routing changes affect all traffic, so the change is planned carefully.
+
 **At a glance**
 
 ```mermaid
