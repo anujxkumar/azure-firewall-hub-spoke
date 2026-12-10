@@ -2,6 +2,22 @@
 
 > **Use this when:** you need central, stateful inspection and logging for traffic between spokes, to/from on-prem (VPN/ExpressRoute) and to/from the internet, using Azure's native firewall.
 > **Platforms:** Azure Firewall (Basic / Standard / Premium), Firewall Policy, VNet peering, UDRs, Log Analytics  ·  **Effort:** 1–2 days incl. rule design  ·  **Risk:** Medium–High (routing changes affect all traffic)
+>
+> **Try it:** [Interactive simulation: Azure hub-and-spoke network](https://anujxkumar.github.io/azure.html), practise the console steps in a safe, modelled environment.
+
+**At a glance**
+
+```mermaid
+flowchart LR
+  OP["On-prem<br/>VPN or ExpressRoute"] --> GW["Hub gateway"]
+  subgraph Hub["Hub VNet"]
+    GW --> FW["Azure Firewall<br/>+ Firewall Policy"]
+  end
+  S1["Spoke 1"] -- "UDR 0.0.0.0/0" --> FW
+  S2["Spoke 2"] -- "UDR 0.0.0.0/0" --> FW
+  FW --> NET["Internet<br/>SNAT and DNAT"]
+  FW -.-> LA["Log Analytics"]
+```
 
 | Method | Path |
 |---|---|
