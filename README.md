@@ -36,6 +36,12 @@ flowchart LR
 
 ---
 
+## See it in action
+
+[![Azure hub-and-spoke simulation: the project brief and guided steps](https://anujxkumar.github.io/assets/shot-azure-brief.jpg)](https://anujxkumar.github.io/azure.html)
+
+*Azure hub-and-spoke simulation: the project brief and guided steps. The simulation uses a fictional company (Contoso) and runs in your browser. [Try it yourself](https://anujxkumar.github.io/azure.html) (free, no sign-up).*
+
 ## Contents
 - [1. Overview & scope](#1-overview--scope)
 - [2. Review / discovery](#2-review--discovery)
@@ -210,6 +216,16 @@ Before you run any of them, fill in the flow worksheet in [`docs/rule-design.md`
 2. Roll routes out **subnet by subnet**; dissociating a route table is the instant rollback.
 3. Turn on resource-specific diagnostic tables from day one; they make KQL much simpler.
 4. Prefer Bastion and Application Gateway over DNAT for RDP/HTTPS publishing.
+
+## Symptoms and error messages this guide helps with
+
+If you searched for one of these, you're in the right place:
+
+- **Azure Firewall log: `Action: Deny. Reason: No rule matched`**: Traffic reached the firewall but no network or application rule allows it.
+- **Spoke VMs lose internet access after adding a 0.0.0.0/0 route to Azure Firewall**: Missing application/network rules, or DNS not allowed through the firewall.
+- **Asymmetric routing: connections time out through Azure Firewall**: Return traffic bypasses the firewall; add matching UDRs on both sides (including GatewaySubnet).
+- **Azure Firewall forced tunneling needs `AzureFirewallManagementSubnet`**: Management traffic must keep its own path to the internet.
+- **DNAT rule not working on Azure Firewall**: Public IP, translated address/port, or network rule order.
 
 ## References
 **Microsoft Learn: Azure Firewall**
